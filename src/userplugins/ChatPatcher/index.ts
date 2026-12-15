@@ -7,85 +7,50 @@
 import { Logger } from "@utils/Logger";
 import definePlugin from "@utils/types";
 
-import { MessageCreate, MessageGroup } from "./message-types";
+import { ChannelMessages } from "@vencord/discord-types";
+
+import { MessageCreate } from "./message-types";
+
+const logger = new Logger("ChatPatcher");
 
 export default definePlugin({
     name: "ChatPatcher",
     description: "Patch the Message Center",
     authors: [{ name: "thehalcyonsavant", id: 0n }],
 
-    patches: [
-        {
-            find: ".__invalid_blocked,",
-            replacement: [
-                {
-                    match: /let{messages:\i,[^}]*?collapsedReason[^}]*}/,
-                    replace: "$self.changeMessageObject(arguments[0]);$&"
-                },
-            ]
-        },
-        {
-            find: '"MessageStore"',
-            replacement: [
-                {
-                    match: /(?<=MESSAGE_CREATE:function\((\i)\){)/,
-                    replace: (_, props) => `if($self.shouldIgnoreMessage(${props}))return;`
-                }
-            ]
-        },
-        // duplicate like MessageStore
-        // {
-        //     find: '"ReadStateStore"',
-        //     replacement: [
-        //         {
-        //             match: /(?<=MESSAGE_CREATE:function\((\i)\){)/,
-        //             replace: (_, props) => `if($self.shouldIgnoreMessage(${props}))return;`
-        //         }
-        //     ]
-        // },
-    ],
-
-    changeMessageObject(thread: MessageGroup) {
-        try {
-            if (!thread || !thread.messages || !Array.isArray(thread.messages.content)) {
-                // TODO: connect this.logger missing types
-                this.logger.warn("weird MessageGroup", thread);
-                return;
-            }
-
-            // not working
-            // obj.compact = false;
-
-            this.logger.info("messages(MessageGroup) changeMessageObject", thread.messages.type, thread.messages.content.filter(c => c.content).map(c => c.content.content), thread);
-        } catch (e) {
-            this.logger.error("changeMessageObject", e);
-        }
-    },
-
-    shouldIgnoreMessage(props: MessageCreate) {
-        try {
-            if (!props || !props.message || (!props.message.content && !props.message.attachments)) {
-                this.logger.warn("weird MESSAGE_CREATE", props);
-                return false;
-            }
-
-            if (props.message.content) {
-                this.logger.info("MESSAGE_CREATE", props.message.content);
-            } else if (props.message.attachments) {
-                this.logger.info("MESSAGE_CREATE gif", props.message.attachments[0]);
-            }
-            return false;
-        } catch (e) {
-            this.logger.error("MESSAGE_CREATE", e);
-            return false;
-        }
-    },
-
     start() {
-        this.logger = new Logger("ChatPatcher");
+        // init internal state here
     },
 
     stop() {
-        this.logger.error("ChatPatcher stopped");
-    }
+        logger.error("ChatPatcher stopped");
+    },
+
+    // Docs: https://docs.betterdiscord.app/discord/modules/flux-events
+    flux: {
+        MESSAGE_CREATE(payload: MessageCreate) {
+            if (payload.optimistic) return;
+
+            const msg = payload.message;
+
+            logger.info("[CREATE]", msg.id, msg.content, msg);
+            // scan attachments / embeds here
+        },
+
+        BACKGROUND_SYNC: () => { },
+        BACKGROUND_SYNC_CHANNEL_MESSAGES: () => { },
+
+
+        // Fires when history is loaded (scrolling up / loading older messages)
+        LOAD_MESSAGES_SUCCESS(payload: ChannelMessages) {
+            logger.info('[LOAD]', payload);
+            // console.log(
+            //     `[LOAD] ${payload.messages.length} messages in ${payload.channelId}`
+            // );
+            // for (const msg of payload.messages) {
+            //     // process historical messages here
+            //     console.log("  historical:", msg.id, msg.content);
+            // }
+        },
+    },
 });

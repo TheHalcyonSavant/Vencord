@@ -9,8 +9,10 @@ type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 type OnlyDigits<S extends string> =
     S extends `${infer F}${infer R}` ? (F extends Digit ? OnlyDigits<R> : never) : S; // empty remainder is fine
 
-type NonEmptyDigits<S extends string = string> =
+export type NonEmptyDigits<S extends string = string> =
     S extends `${Digit}${string}` ? OnlyDigits<S> : never;
+
+type Subset<T, U extends T> = U;
 
 export type MessageType = "MESSAGE" | "MESSAGE_CREATE" | "MESSAGE_GROUP_BLOCKED" | "MESSAGE_GROUP_IGNORED";
 
@@ -69,41 +71,7 @@ export interface Message {
         timestamp: Date;
         type: number;
     };
-}
-
-export interface ContentMaster {
-    content: Message;
-    groupId: NonEmptyDigits;
-    type: MessageType;
-}
-
-export interface MessageGroup {
-    canUncollapse: boolean;
-    channel: {
-        defaultAutoArchiveDuration: number;
-        guild_id: NonEmptyDigits;
-        id: NonEmptyDigits;
-        lastMessageId: NonEmptyDigits;
-        name: string;
-        parent_id: NonEmptyDigits;
-        permissionOverwrites_: {
-            [key: string]: {
-                allow: BigInt;
-                deny: BigInt;
-                id: NonEmptyDigits;
-                type: number;
-            };
-        };
-        topic_: string;
-    };
-    collapsedReason: () => unknown;
-    compact: boolean;
-    messages: {
-        content: ContentMaster[];
-        key: string;
-        type: MessageType;
-    };
-    unreadId: NonEmptyDigits;
+    id: unknown; // test if this exist and its type
 }
 
 export interface MessageCreate {
@@ -112,5 +80,21 @@ export interface MessageCreate {
     isPushNotification: boolean;
     message: Message;
     optimistic: boolean;
-    type: MessageType;
+    type: Subset<MessageType, 'MESSAGE_CREATE'>;
+}
+
+export interface LoadMessagesSuccess {
+    before: NonEmptyDigits;
+    channelId: NonEmptyDigits;
+    forICYMI: unknown;
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    isAfter: boolean;
+    isBefore: boolean;
+    isStale: boolean;
+    limit: number;
+    messages: Message[];
+    requestStartTime: number;
+    truncate: boolean;
+    type: "LOAD_MESSAGES_SUCCESS";
 }
